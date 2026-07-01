@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess Intelligence Profile Your Next Opponent</title>
+  <meta name="description" content="Search engine for chess PGN files. Profile any opponent by name, FIDE ID, or board position. Know what they play before your game.">
+
+  <!-- Fonts: display (detective feel) + clean UI sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!--
+    Favicon: pawn in fedora — designed 16px-first, validates at tab size.
+    Hat = spy signal. Pawn = chess signal. Two shapes, one idea.
+    Same silhouette doubles as the compact logo mark.
+  -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='16' rx='24' ry='7' fill='%23d4a039'/%3E%3Cpath d='M12 16 C12 3 52 3 52 16' fill='%23d4a039'/%3E%3Crect x='12' y='11' width='40' height='6' rx='1.5' fill='%23b8882e'/%3E%3Ccircle cx='32' cy='27' r='9' fill='%23d4a039'/%3E%3Crect x='27' y='35' width='10' height='6' fill='%23d4a039'/%3E%3Cpath d='M21 41 L43 41 L39 52 L25 52 Z' fill='%23d4a039'/%3E%3Cellipse cx='32' cy='55' rx='16' ry='5.5' fill='%23d4a039'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cellipse cx='90' cy='45' rx='68' ry='20' fill='%23d4a039'/%3E%3Cpath d='M34 45 C34 8 146 8 146 45' fill='%23d4a039'/%3E%3Crect x='34' y='32' width='112' height='16' rx='4' fill='%23b8882e'/%3E%3Ccircle cx='90' cy='76' r='25' fill='%23d4a039'/%3E%3Crect x='78' y='100' width='24' height='16' fill='%23d4a039'/%3E%3Cpath d='M60 116 L120 116 L110 146 L70 146 Z' fill='%23d4a039'/%3E%3Cellipse cx='90' cy='155' rx='44' ry='16' fill='%23d4a039'/%3E%3C/svg%3E">
+
+  <style>
+    /* ================================================================
+       DESIGN SYSTEM — CSS Custom Properties
+       Adjust these to rebrand the entire site instantly.
+       ================================================================ */
+    :root {
+      /* Backgrounds — noir base */
+      --bg-primary: #0f0f1a;
+      --bg-secondary: #1a1a2e;
+      --bg-surface: #21213a;
+      --bg-elevated: #2a2a48;
+      --bg-input: #181830;
+
+      /* Text */
+      --text-primary: #e8e4dc;
+      --text-secondary: #a09a90;
+      --text-muted: #787470;
+      --text-inverse: #0f0f1a;
+
+      /* Accent — warm brass (detective's lamp) */
+      --accent: #d4a039;
+      --accent-hover: #e4b24e;
+      --accent-dim: rgba(212, 160, 57, 0.12);
+      --accent-glow: rgba(212, 160, 57, 0.18);
+      --accent-dark: #b8882e;
+
+      /* Classified red — dossier stamp only */
+      --red-classified: #b83230;
+
+      /* Borders */
+      --border: #2e2e4a;
+      --border-light: #3a3a58;
+
+      /* Monospace stack — no external font needed */
+      --font-mono: 'SFMono-Regular', 'Cascadia Code', 'Consolas', 'Liberation Mono', 'Menlo', monospace;
+
+      /* Display & body typefaces */
+      --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+      /* Spacing scale */
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+      --space-3xl: 72px;
+      --space-4xl: 96px;
+
+      /* Border radius */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-xl: 24px;
+      --radius-full: 999px;
+
+      /* Transitions */
+      --transition-fast: 150ms ease;
+      --transition-base: 250ms ease;
+      --transition-slow: 400ms ease;
+    }
+
+    /* ================================================================
+       RESET & BASE
+       ================================================================ */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-body);
+      font-weight: 400;
+      color: var(--text-primary);
+      background-color: var(--bg-primary);
+      /* Subtle dot grid — adds texture without distraction */
+      background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.025) 1px, transparent 0);
+      background-size: 48px 48px;
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: inherit;
+      border: none;
+      cursor: pointer;
+      background: none;
+      color: inherit;
+    }
+
+    input {
+      font-family: inherit;
+      font-size: inherit;
+      border: none;
+      outline: none;
+      background: none;
+      color: inherit;
+    }
+
+    img, svg {
+      display: block;
+      max-width: 100%;
+    }
+
+    ::selection {
+      background: var(--accent-dim);
+      color: var(--accent-hover);
+    }
+
+    /* Focus ring for keyboard users */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ================================================================
+       SKIP TO CONTENT — Accessibility
+       ================================================================ */
+    .skip-link {
+      position: absolute;
+      top: -100%;
+      left: var(--space-md);
+      z-index: 200;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--accent);
+      color: var(--text-inverse);
+      font-weight: 600;
+      font-size: 14px;
+      border-radius: var(--radius-sm);
+      transition: top var(--transition-fast);
+    }
+
+    .skip-link:focus {
+      top: var(--space-sm);
+    }
+
+    /* ================================================================
+       ACCENT DASH — colors the hyphen in "chess-intelligence"
+       ================================================================ */
+    .accent-dash {
+      color: var(--accent);
+    }
+
+    /* ================================================================
+       HEADER — Slim, non-competing
+       ================================================================ */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      background: rgba(15, 15, 26, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--space-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo-lockup {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .logo-mark {
+      width: 28px;
+      height: 28px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .wordmark {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: var(--space-lg);
+    }
+
+    .header-nav a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: color var(--transition-fast);
+    }
+
+    .header-nav a:hover {
+      color: var(--text-primary);
+    }
+
+    .header-nav .sign-in {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .header-nav .sign-in:hover {
+      color: var(--accent-hover);
+    }
+
+    /* ================================================================
+       HERO — Search-engine landing, centered, generous whitespace
+       ================================================================ */
+    .hero {
+      position: relative;
+      padding-top: 140px;
+      padding-bottom: var(--space-4xl);
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Warm glow behind search area — detective's lamp feel */
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 900px;
+      height: 500px;
+      background: radial-gradient(ellipse, rgba(212,160,57,0.05) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      padding: 0 var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Entry animation — subtle fade-up, respects reduced-motion */
+    .hero-wordmark,
+    .hero-tagline,
+    .search-unified {
+      animation: fadeUp 0.6s ease-out both;
+    }
+
+    .hero-tagline {
+      animation-delay: 0.08s;
+    }
+
+    .search-unified {
+      animation-delay: 0.16s;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Wordmark — the primary brand element */
+    .hero-wordmark {
+      font-family: var(--font-display);
+      font-size: 44px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text-primary);
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    /* Tagline — short, clear, spy-tinged */
+    .hero-tagline {
+      margin-top: var(--space-md);
+      font-size: 17px;
+      color: var(--text-secondary);
+      text-align: center;
+      font-weight: 400;
+    }
+
+    /* ================================================================
+       UNIFIED SEARCH CONTAINER — One surface, two modes
+       ================================================================ */
+    .search-unified {
+      margin-top: var(--space-2xl);
+      width: 100%;
+      max-width: 1060px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow:
+        0 4px 24px rgba(0,0,0,0.3),
+        0 0 0 1px rgba(255,255,255,0.02) inset;
+    }
+
+    .search-label {
+      padding: var(--space-md) var(--space-xl) 0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .search-modes {
+      display: flex;
+      align-items: stretch;
+      min-height: 420px;
+    }
+
+    /* --- Mode A: Search by Name / FIDE ID (left) --- */
+    .mode-name {
+      flex: 1.15;
+      padding: var(--space-xl) var(--space-xl) var(--space-xl);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .mode-name-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: var(--space-md);
+    }
+
+    .search-bar-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-bar {
+      width: 100%;
+      height: 54px;
+      padding: 0 56px 0 20px;
+      font-size: 15px;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 2px solid var(--border-light);
+      border-radius: var(--radius-full);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .search-bar::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-bar:focus {
+      border-color: var(--accent);
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.2), 0 0 0 4px var(--accent-glow);
+    }
+
+    .search-submit {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent);
+      border-radius: 50%;
+      transition: background var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .search-submit:hover {
+      background: var(--accent-hover);
+      transform: translateY(-50%) scale(1.05);
+    }
+
+    .search-submit:active {
+      transform: translateY(-50%) scale(0.97);
+    }
+
+    .search-submit svg {
+      width: 18px;
+      height: 18px;
+      color: var(--text-inverse);
+    }
+
+    .search-helper {
+      margin-top: var(--space-sm);
+      font-size: 13px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* --- Mode Divider --- */
+    .mode-divider {
+      width: 1px;
+      background: var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 var(--space-md);
+      flex-shrink: 0;
+    }
+
+    .mode-divider span {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: var(--bg-surface);
+      padding: var(--space-sm) var(--space-sm);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+    }
+
+    /* --- Mode B: Search by Position (right) --- */
+    .mode-position {
+      flex: 1;
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .position-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: var(--space-md);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* ================================================================
+       BOARD PLACEHOLDER — Styled frame, NO board logic.
+       Client drops their JS board component inside #board-container.
+       ================================================================ */
+    .board-frame {
+      position: relative;
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .board-placeholder {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      background: var(--bg-input);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+      transition: border-color var(--transition-base);
+    }
+
+    .board-placeholder:hover {
+      border-color: var(--accent-dark);
+    }
+
+    /* Faint alternating squares — visual board hint */
+    .board-squares {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+    }
+
+    .board-squares span {
+      background: var(--bg-input);
+    }
+
+    .board-squares span.dark {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Subtle grid lines */
+    .board-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 12.5% 12.5%;
+    }
+
+    /* Crosshair — surveillance viewfinder feel */
+    .board-crosshair-h,
+    .board-crosshair-v {
+      position: absolute;
+      background: rgba(212, 160, 57, 0.12);
+      pointer-events: none;
+      transition: background var(--transition-base);
+    }
+
+    .board-crosshair-h {
+      top: 50%;
+      left: 8%;
+      right: 8%;
+      height: 1px;
+    }
+
+    .board-crosshair-v {
+      left: 50%;
+      top: 8%;
+      bottom: 8%;
+      width: 1px;
+    }
+
+    .board-placeholder:hover .board-crosshair-h,
+    .board-placeholder:hover .board-crosshair-v {
+      background: rgba(212, 160, 57, 0.25);
+    }
+
+    /* Corner brackets — viewfinder corners */
+    .board-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--accent);
+      border-style: solid;
+      border-width: 0;
+      opacity: 0.45;
+      transition: opacity var(--transition-base);
+    }
+
+    .board-placeholder:hover .board-corner {
+      opacity: 0.85;
+    }
+
+    .board-corner.tl { top: 6px;  left: 6px;  border-top-width: 2px; border-left-width: 2px; border-radius: 3px 0 0 0; }
+    .board-corner.tr { top: 6px;  right: 6px; border-top-width: 2px; border-right-width: 2px; border-radius: 0 3px 0 0; }
+    .board-corner.bl { bottom: 6px; left: 6px;  border-bottom-width: 2px; border-left-width: 2px; border-radius: 0 0 0 3px; }
+    .board-corner.br { bottom: 6px; right: 6px; border-bottom-width: 2px; border-right-width: 2px; border-radius: 0 0 3px 0; }
+
+    /* Scan line — slow sweep, "scanning" feel */
+    .board-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, rgba(212,160,57,0.2) 35%, rgba(212,160,57,0.35) 50%, rgba(212,160,57,0.2) 65%, transparent 100%);
+      animation: boardScan 3.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes boardScan {
+      0%, 100% { top: 5%; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      95% { top: 95%; opacity: 0; }
+    }
+
+    /* Center hint — tells developer where to mount their board */
+    .board-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .board-hint-icon {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto var(--space-sm);
+      color: var(--accent);
+      opacity: 0.35;
+    }
+
+    .board-hint-text {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      opacity: 0.55;
+    }
+
+    /* ================================================================
+       BOARD CONTROLS — Styled, no logic (client wires them up)
+       ================================================================ */
+    .board-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: var(--space-md);
+      gap: var(--space-sm);
+    }
+
+    .side-to-move {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .stm-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stm-toggle {
+      display: flex;
+      background: var(--bg-input);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .stm-btn {
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all var(--transition-fast);
+      line-height: 1.4;
+    }
+
+    .stm-btn.active {
+      background: var(--accent);
+      color: var(--text-inverse);
+    }
+
+    .stm-btn:not(.active):hover {
+      color: var(--text-secondary);
+    }
+
+    .board-actions {
+      display: flex;
+      gap: var(--space-xs);
+    }
+
+    .board-action-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      transition: all var(--transition-fast);
+      border: 1px solid transparent;
+    }
+
+    .board-action-btn:hover {
+      color: var(--text-secondary);
+      background: var(--bg-input);
+      border-color: var(--border);
+    }
+
+    .board-action-btn:active {
+      transform: scale(0.9);
+    }
+
+    .board-action-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* FEN input — monospace, subtle */
+    .fen-field {
+      margin-top: var(--space-sm);
+      width: 100%;
+      height: 34px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: border-color var(--transition-fast);
+    }
+
+    .fen-field::placeholder {
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+
+    .fen-field:focus {
+      border-color: var(--accent);
+    }
+
+    /* Position search CTA */
+    .search-position-btn {
+      margin-top: var(--space-md);
+      width: 100%;
+      height: 42px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--text-inverse);
+      background: var(--accent);
+      border-radius: var(--radius-md);
+      transition: background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .search-position-btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(212, 160, 57, 0.25);
+    }
+
+    .search-position-btn:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
+    /* ================================================================
+       HERO MASCOT — Spy with binoculars (desktop only)
+       ================================================================ */
+    .hero-mascot {
+      position: absolute;
+      right: -22px;
+      bottom: 80px;
+      z-index: 10;
+      animation: mascotBob 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .hero-mascot svg {
+      width: 110px;
+      height: auto;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+    }
+
+    @keyframes mascotBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .hero-mascot { animation: none; }
+      .board-scan { animation: none; opacity: 0; }
+      .hero-wordmark,
+      .hero-tagline,
+      .search-unified { animation: none; opacity: 1; transform: none; }
+    }
+
+    /* ================================================================
+       RESULTS PREVIEW — Mock Dossier
+       Styled as a case file: tab, paperclip, confidential stamp.
+       Shows what the output looks like (list of games).
+       ================================================================ */
+    .results-preview {
+      padding: var(--space-3xl) var(--space-lg);
+      display: flex;
+      justify-content: center;
+    }
+
+    .dossier {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-2xl) var(--space-xl) var(--space-xl);
+      box-shadow: 0 4px 32px rgba(0,0,0,0.25);
+    }
+
+    /* Case File tab — sits on top edge */
+    .dossier-tab {
+      position: absolute;
+      top: -1px;
+      left: 28px;
+      background: var(--accent);
+      color: var(--text-inverse);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      padding: 7px 18px;
+      border-radius: 0 0 8px 8px;
+    }
+
+    /* Paper clip — decorative, top-right */
+    .dossier-clip {
+      position: absolute;
+      top: -14px;
+      right: 60px;
+      z-index: 2;
+    }
+
+    .dossier-clip svg {
+      width: 20px;
+      height: 40px;
+      color: var(--text-muted);
+      opacity: 0.45;
+    }
+
+    /* CONFIDENTIAL stamp — watermark, decorative */
+    .dossier-stamp {
+      position: absolute;
+      top: 16px;
+      right: 24px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--red-classified);
+      opacity: 0.1;
+      transform: rotate(-10deg);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Dossier header — subject line */
+    .dossier-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: var(--space-lg);
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .dossier-subject {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .dossier-id {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    /* Redacted bar — decorative censorship wink */
+    .redacted {
+      display: inline-block;
+      background: var(--bg-elevated);
+      color: transparent;
+      border-radius: 2px;
+      padding: 0 6px;
+      user-select: none;
+      vertical-align: middle;
+    }
+
+    /* ================================================================
+       DOSSIER RESULT ROWS — Game list, clean & scannable
+       ================================================================ */
+    .dossier-results {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dossier-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: var(--space-md);
+      align-items: center;
+      padding: var(--space-md) 0;
+      border-bottom: 1px solid rgba(46, 46, 74, 0.5);
+      border-radius: var(--radius-sm);
+      transition: background var(--transition-fast);
+    }
+
+    .dossier-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Hover highlight — expands to full width of dossier */
+    .dossier-row:hover {
+      background: rgba(255, 255, 255, 0.015);
+      margin-left: calc(-1 * var(--space-md));
+      margin-right: calc(-1 * var(--space-md));
+      padding-left: var(--space-md);
+      padding-right: var(--space-md);
+    }
+
+    .dossier-players {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dossier-player {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-sm);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .dossier-player .name {
+      font-weight: 600;
+      color: var(--text-primary);
+      transition: color var(--transition-fast);
+    }
+
+    .dossier-player .elo {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Winner highlight — accent color on name */
+    .dossier-player.winner .name {
+      color: var(--accent);
+    }
+
+    .dossier-date {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dossier-opening {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: right;
+      max-width: 200px;
+    }
+
+    .dossier-opening .moves {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .dossier-pgn-link {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity var(--transition-fast), color var(--transition-fast);
+    }
+
+    .dossier-row:hover .dossier-pgn-link {
+      opacity: 1;
+    }
+
+    .dossier-pgn-link:hover {
+      color: var(--accent-hover);
+    }
+
+    /* ================================================================
+       HOW IT WORKS — 3-step strip
+       ================================================================ */
+    .how-it-works {
+      padding: var(--space-3xl) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .how-it-works h2 {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: center;
+      margin-bottom: var(--space-2xl);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-xl);
+      max-width: 900px;
+      width: 100%;
+    }
+
+    .step {
+      text-align: center;
+      padding: var(--space-xl) var(--space-lg);
+      position: relative; /* BUG FIX: needed for connector line positioning */
+    }
+
+    /* Connector line between steps — spans the full gap */
+    .step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 52px;
+      right: calc(-1 * var(--space-xl) / 2);
+      width: var(--space-xl);
+      height: 1px;
+      background: var(--border-light);
+    }
+
+    .step-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto var(--space-md);
+      background: var(--accent-dim);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(212, 160, 57, 0.15);
+    }
+
+    .step-icon svg {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+    }
+
+    .step-number {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: var(--space-sm);
+    }
+
+    .step h3 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: var(--space-sm);
+      line-height: 1.3;
+    }
+
+    .step p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* Investigating mascot — step 2 only */
+    .step-mascot {
+      margin-top: var(--space-md);
+      display: flex;
+      justify-content: center;
+    }
+
+    .step-mascot svg {
+      width: 64px;
+      height: auto;
+      opacity: 0.8;
+    }
+
+    /* ================================================================
+       FOOTER
+       ================================================================ */
+    .site-footer {
+      padding: var(--space-2xl) var(--space-lg);
+      border-top: 1px solid var(--border);
+      margin-top: var(--space-3xl);
+    }
+
+    .footer-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-xl);
+      flex-wrap: wrap;
+    }
+
+    .footer-about p {
+      max-width: 420px;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: var(--space-xl);
+      flex-shrink: 0;
+    }
+
+    .footer-links a {
+      font-size: 13px;
+      color: var(--text-secondary);
+      transition: color var(--transition-fast);
+    }
+
+    .footer-links a:hover {
+      color: var(--text-primary);
+    }
+
+    .footer-bottom {
+      max-width: 900px;
+      margin: var(--space-lg) auto 0;
+      padding-top: var(--space-lg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+    }
+
+    .footer-espionage {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .footer-mascot {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .footer-mascot svg {
+      width: 48px;
+      height: auto;
+      opacity: 0.45;
+    }
+
+    .footer-mascot span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .footer-copy {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ================================================================
+       RESPONSIVE — Desktop side-by-side → Mobile stacked
+       ================================================================ */
+    @media (max-width: 900px) {
+      /* Stack search modes vertically */
+      .search-modes {
+        flex-direction: column;
+        min-height: auto;
+      }
+
+      .mode-name {
+        padding: var(--space-xl);
+      }
+
+      /* Divider becomes horizontal */
+      .mode-divider {
+        width: auto;
+        height: 1px;
+        padding: var(--space-sm) var(--space-xl);
+      }
+
+      .mode-divider span {
+        padding: 2px var(--space-sm);
+        font-size: 10px;
+      }
+
+      /* Board area centers, max width for usability */
+      .mode-position {
+        padding: var(--space-lg) var(--space-xl) var(--space-xl);
+        max-width: 420px;
+        margin: 0 auto;
+        width: 100%;
+      }
+
+      /* Hide hero mascot on mobile */
+      .hero-mascot {
+        display: none;
+      }
+
+      /* Smaller wordmark */
+      .hero-wordmark {
+        font-size: 34px;
+      }
+
+      /* Stack steps vertically */
+      .steps {
+        grid-template-columns: 1fr;
+        max-width: 400px;
+      }
+
+      /* Hide connector lines when stacked */
+      .step:not(:last-child)::after {
+        display: none;
+      }
+
+      /* Dossier rows: single column */
+      .dossier-row {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+      }
+
+      .dossier-opening {
+        text-align: left;
+        max-width: 100%;
+      }
+
+      /* Always show PGN link on mobile (no hover) */
+      .dossier-pgn-link {
+        opacity: 1;
+      }
+
+      /* BUG FIX: Disable negative margin hover on mobile */
+      .dossier-row:hover {
+        margin-left: 0;
+        margin-right: 0;
+        padding-left: 0;
+        padding-right: 0;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hero {
+        padding-top: 110px;
+        padding-bottom: var(--space-2xl);
+      }
+
+      .hero-wordmark {
+        font-size: 28px;
+      }
+
+      .hero-tagline {
+        font-size: 15px;
+      }
+
+      /* Slightly tighter container radius */
+      .search-unified {
+        border-radius: var(--radius-lg);
+      }
+
+      .mode-name,
+      .mode-position {
+        padding: var(--space-lg);
+      }
+
+      /* Hide nav text, keep sign-in */
+      .header-nav .nav-text {
+        display: none;
+      }
+
+      /* Tighter dossier */
+      .dossier {
+        padding: var(--space-xl) var(--space-lg) var(--space-lg);
+      }
+
+      .dossier-tab {
+        left: 16px;
+        font-size: 9px;
+        padding: 6px 12px;
+      }
+
+      .dossier-stamp {
+        font-size: 18px;
+        top: 12px;
+        right: 12px;
+      }
+
+      /* Stack footer */
+      .footer-inner {
+        flex-direction: column;
+      }
+
+      .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Skip to content — keyboard accessibility -->
+  <a href="#main-search" class="skip-link">Skip to search</a>
+
+  <!-- ============================================================
+       HIDDEN SVG SYMBOLS
+       All icons and mascot poses defined once, referenced via <use>.
+       Easily extractable to separate .svg files if needed.
+       ============================================================ -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+
+    <!-- Favicon / Logo mark: pawn in fedora -->
+    <symbol id="icon-favicon" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="16" rx="24" ry="7" fill="currentColor"/>
+      <path d="M12 16 C12 3 52 3 52 16" fill="currentColor"/>
+      <rect x="12" y="11" width="40" height="6" rx="1.5" fill="rgba(0,0,0,0.15)"/>
+      <circle cx="32" cy="27" r="9" fill="currentColor"/>
+      <rect x="27" y="35" width="10" height="6" fill="currentColor"/>
+      <path d="M21 41 L43 41 L39 52 L25 52 Z" fill="currentColor"/>
+      <ellipse cx="32" cy="55" rx="16" ry="5.5" fill="currentColor"/>
+    </symbol>
+
+    <!-- Search magnifying glass -->
+    <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="10.5" r="7"/>
+      <line x1="16" y1="16" x2="22" y2="22"/>
+    </symbol>
+
+    <!-- Reset board -->
+    <symbol id="icon-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12a9 9 0 1 1 3 6.7"/>
+      <polyline points="3 20 3 14 9 14"/>
+    </symbol>
+
+    <!-- Undo move -->
+    <symbol id="icon-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="1 4 1 10 7 10"/>
+      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+    </symbol>
+
+    <!-- Target crosshair — step 1 icon -->
+    <symbol id="icon-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="10"/>
+      <circle cx="12" cy="12" r="4"/>
+      <line x1="12" y1="2" x2="12" y2="6"/>
+      <line x1="12" y1="18" x2="12" y2="22"/>
+      <line x1="2" y1="12" x2="6" y2="12"/>
+      <line x1="18" y1="12" x2="22" y2="12"/>
+    </symbol>
+
+    <!-- Crawler gear — step 2 icon -->
+    <symbol id="icon-crawler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </symbol>
+
+    <!-- Document/dossier — step 3 icon -->
+    <symbol id="icon-dossier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="8" y1="13" x2="16" y2="13"/>
+      <line x1="8" y1="17" x2="14" y2="17"/>
+    </symbol>
+
+    <!-- Board grid icon — placeholder hint -->
+    <symbol id="icon-board-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <line x1="9" y1="3" x2="9" y2="21"/>
+      <line x1="15" y1="3" x2="15" y2="21"/>
+      <line x1="3" y1="9" x2="21" y2="9"/>
+      <line x1="3" y1="15" x2="21" y2="15"/>
+    </symbol>
+
+    <!-- Paper clip — dossier decoration -->
+    <symbol id="icon-paperclip" viewBox="0 0 16 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 32 L5 10 C5 5 11 5 11 10 L11 28 C11 31 7 31 7 28 L7 12"/>
+    </symbol>
+
+    <!-- ============================================================
+       MASCOT POSES — Flat vector cartoon spy
+       Consistent style: warm skin, dark coat, brass accents.
+       ============================================================ -->
+
+    <!-- Pose 1: Hero — full body with binoculars -->
+    <symbol id="mascot-hero" viewBox="0 0 110 155">
+      <!-- Fedora brim -->
+      <ellipse cx="55" cy="20" rx="36" ry="9" fill="#282848"/>
+      <!-- Fedora crown -->
+      <path d="M24 20 C24 5 86 5 86 20" fill="#282848"/>
+      <!-- Hat band -->
+      <rect x="24" y="15" width="62" height="6" rx="1.5" fill="#1e1e3a"/>
+      <!-- Hat band accent -->
+      <rect x="50" y="15" width="10" height="6" rx="1.5" fill="#d4a039"/>
+      <!-- Face -->
+      <circle cx="55" cy="40" r="19" fill="#f0cfa0"/>
+      <!-- Cheeks -->
+      <circle cx="42" cy="46" r="5" fill="#e8bf8a" opacity="0.5"/>
+      <circle cx="68" cy="46" r="5" fill="#e8bf8a" opacity="0.5"/>
+      <!-- Eyes (behind binoculars, peeking below) -->
+      <circle cx="47" cy="43" r="2" fill="#1a1a2e"/>
+      <circle cx="63" cy="43" r="2" fill="#1a1a2e"/>
+      <!-- Eyebrows -->
+      <path d="M42 36 Q47 33 52 36" stroke="#8a7050" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M58 36 Q63 33 68 36" stroke="#8a7050" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <!-- Smile -->
+      <path d="M47 50 Q55 56 63 50" stroke="#c49a6c" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <!-- Neck -->
+      <rect x="49" y="58" width="12" height="7" fill="#f0cfa0"/>
+      <!-- Coat collar left -->
+      <path d="M32 63 L46 78 L50 70 Z" fill="#282848"/>
+      <!-- Coat collar right -->
+      <path d="M78 63 L64 78 L60 70 Z" fill="#282848"/>
+      <!-- Coat body -->
+      <path d="M30 67 L26 148 L48 148 L52 95 L55 90 L58 95 L62 148 L84 148 L80 67 Z" fill="#282848"/>
+      <!-- Lapels -->
+      <path d="M46 70 L50 88 L55 78 Z" fill="#32325a"/>
+      <path d="M64 70 L60 88 L55 78 Z" fill="#32325a"/>
+      <!-- Belt -->
+      <rect x="30" y="104" width="50" height="6" rx="3" fill="#32325a"/>
+      <!-- Belt buckle -->
+      <rect x="51" y="102" width="8" height="10" rx="1.5" fill="#d4a039"/>
+      <rect x="53" y="104" width="4" height="6" rx="1" fill="#b8882e"/>
+      <!-- Buttons -->
+      <circle cx="55" cy="82" r="2" fill="#3a3a5e"/>
+      <circle cx="55" cy="92" r="2" fill="#3a3a5e"/>
+      <!-- Binoculars -->
+      <ellipse cx="42" cy="34" rx="11" ry="8.5" fill="#d4a039" stroke="#b8882e" stroke-width="1.5"/>
+      <ellipse cx="62" cy="34" rx="11" ry="8.5" fill="#d4a039" stroke="#b8882e" stroke-width="1.5"/>
+      <!-- Bridge -->
+      <rect x="49" y="29" width="6" height="10" rx="2" fill="#b8882e"/>
+      <!-- Lenses -->
+      <ellipse cx="36" cy="34" rx="5" ry="4" fill="#1a1a2e" opacity="0.35"/>
+      <ellipse cx="56" cy="34" rx="5" ry="4" fill="#1a1a2e" opacity="0.35"/>
+      <!-- Lens glints -->
+      <ellipse cx="34" cy="32" rx="2" ry="1.5" fill="white" opacity="0.2"/>
+      <ellipse cx="54" cy="32" rx="2" ry="1.5" fill="white" opacity="0.2"/>
+      <!-- Hand -->
+      <ellipse cx="34" cy="46" rx="6" ry="4" fill="#f0cfa0"/>
+      <path d="M28 44 L28 50" stroke="#e8bf8a" stroke-width="1" stroke-linecap="round"/>
+      <path d="M30 43 L30 50" stroke="#e8bf8a" stroke-width="1" stroke-linecap="round"/>
+      <path d="M32 43 L32 49" stroke="#e8bf8a" stroke-width="1" stroke-linecap="round"/>
+      <!-- Feet -->
+      <ellipse cx="38" cy="150" rx="10" ry="4" fill="#1e1e3a"/>
+      <ellipse cx="72" cy="150" rx="10" ry="4" fill="#1e1e3a"/>
+    </symbol>
+
+    <!-- Pose 2: Investigating — with magnifying glass -->
+    <symbol id="mascot-investigate" viewBox="0 0 100 130">
+      <!-- Fedora -->
+      <ellipse cx="50" cy="16" rx="32" ry="8" fill="#282848"/>
+      <path d="M22 16 C22 4 78 4 78 16" fill="#282848"/>
+      <rect x="22" y="12" width="56" height="5" rx="1.5" fill="#1e1e3a"/>
+      <rect x="46" y="12" width="8" height="5" rx="1" fill="#d4a039"/>
+      <!-- Face -->
+      <circle cx="50" cy="33" r="16" fill="#f0cfa0"/>
+      <!-- Eyes (looking toward magnifying glass) -->
+      <circle cx="46" cy="30" r="2.5" fill="#1a1a2e"/>
+      <circle cx="58" cy="30" r="2.5" fill="#1a1a2e"/>
+      <circle cx="45.2" cy="29.2" r="0.9" fill="white"/>
+      <circle cx="57.2" cy="29.2" r="0.9" fill="white"/>
+      <!-- Smile -->
+      <path d="M44 39 Q50 43 56 39" stroke="#c49a6c" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <!-- Neck -->
+      <rect x="45" y="48" width="10" height="5" fill="#f0cfa0"/>
+      <!-- Coat -->
+      <path d="M28 52 L24 124 L44 124 L48 82 L50 78 L52 82 L56 124 L76 124 L72 52 Z" fill="#282848"/>
+      <!-- Belt -->
+      <rect x="28" y="86" width="44" height="5" rx="2.5" fill="#32325a"/>
+      <rect x="47" y="84" width="6" height="9" rx="1" fill="#d4a039"/>
+      <!-- Magnifying glass -->
+      <circle cx="70" cy="50" r="10" fill="none" stroke="#d4a039" stroke-width="3"/>
+      <circle cx="70" cy="50" r="7" fill="rgba(212,160,57,0.08)"/>
+      <line x1="77" y1="57" x2="86" y2="66" stroke="#d4a039" stroke-width="3" stroke-linecap="round"/>
+      <!-- Lens glint -->
+      <circle cx="67" cy="47" r="2" fill="white" opacity="0.2"/>
+      <!-- Arm -->
+      <path d="M66 54 L62 62 L60 68" stroke="#f0cfa0" stroke-width="5" stroke-linecap="round" fill="none"/>
+    </symbol>
+
+    <!-- Pose 3: Footer peek — hat and eyes only -->
+    <symbol id="mascot-footer" viewBox="0 0 80 36">
+      <ellipse cx="40" cy="10" rx="30" ry="7" fill="#282848"/>
+      <path d="M14 10 C14 1 66 1 66 10" fill="#282848"/>
+      <rect x="14" y="7" width="52" height="4" rx="1" fill="#1e1e3a"/>
+      <circle cx="32" cy="20" r="2" fill="#1a1a2e"/>
+      <circle cx="48" cy="20" r="2" fill="#1a1a2e"/>
+      <circle cx="31.2" cy="19.2" r="0.7" fill="white"/>
+      <circle cx="47.2" cy="19.2" r="0.7" fill="white"/>
+      <path d="M35 26 Q40 29 45 26" stroke="#c49a6c" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    </symbol>
+
+  </svg>
+
+
+  <!-- ============================================================
+       HEADER — Slim, non-competing with hero
+       ============================================================ -->
+  <header class="site-header" role="banner">
+    <div class="header-inner">
+      <a href="/" class="logo-lockup" aria-label="Chess Intelligence home">
+        <svg class="logo-mark" aria-hidden="true"><use href="#icon-favicon"/></svg>
+        <span class="wordmark">chess<span class="accent-dash">-</span>intelligence</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a href="#how-it-works" class="nav-text">How it works</a>
+        <a href="#about" class="nav-text">About</a>
+        <a href="#" class="sign-in">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+
+  <!-- ============================================================
+       MAIN CONTENT
+       ============================================================ -->
+  <main>
+
+    <!-- ========== HERO — Search-engine landing ========== -->
+    <section class="hero" aria-label="Search">
+      <div class="hero-inner">
+
+        <!-- Wordmark — primary brand element, above search -->
+        <h1 class="hero-wordmark">chess<span class="accent-dash">-</span>intelligence</h1>
+
+        <!-- Tagline — short, spy-tinged -->
+        <p class="hero-tagline">Profile your next opponent before they make a move.</p>
+
+        <!-- Unified search surface — two modes, one container -->
+        <div class="search-unified" id="main-search">
+          <p class="search-label">Search by player — or by position</p>
+
+          <div class="search-modes">
+
+            <!-- Mode A: Name / FIDE ID search -->
+            <div class="mode-name">
+              <p class="mode-name-label">Find a player</p>
+              <div class="search-bar-wrapper">
+                <input
+                  type="text"
+                  class="search-bar"
+                  placeholder="Name or FIDE ID — e.g. Carlsen, or 1503014"
+                  aria-label="Search by player name or FIDE ID"
+                  autocomplete="off"
+                >
+                <button class="search-submit" aria-label="Search player">
+                  <svg aria-hidden="true"><use href="#icon-search"/></svg>
+                </button>
+              </div>
+              <p class="search-helper">We'll dig up every game we can find on them.</p>
+            </div>
+
+            <!-- Divider — "or" -->
+            <div class="mode-divider" aria-hidden="true">
+              <span>or</span>
+            </div>
+
+            <!-- Mode B: Position search -->
+            <div class="mode-position">
+              <p class="position-label">Or hunt by opening — set the board, find what they play.</p>
+
+              <!--
+                BOARD PLACEHOLDER
+                Client: replace the hint content inside this div
+                with your JS board component. The frame, size,
+                and surrounding controls are all styled and ready.
+              -->
+              <div class="board-frame">
+                <div class="board-placeholder" id="board-container" role="img" aria-label="Chess board placeholder — client board component mounts here">
+                  <!-- Faint 8×8 alternating squares -->
+                  <div class="board-squares" aria-hidden="true">
+                    <span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span>
+                    <span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span>
+                    <span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span>
+                    <span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span>
+                    <span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span>
+                    <span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span>
+                    <span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span>
+                    <span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span><span class="dark"></span><span></span>
+                  </div>
+                  <!-- Grid lines -->
+                  <div class="board-grid" aria-hidden="true"></div>
+                  <!-- Crosshair -->
+                  <div class="board-crosshair-h" aria-hidden="true"></div>
+                  <div class="board-crosshair-v" aria-hidden="true"></div>
+                  <!-- Corner brackets -->
+                  <div class="board-corner tl" aria-hidden="true"></div>
+                  <div class="board-corner tr" aria-hidden="true"></div>
+                  <div class="board-corner bl" aria-hidden="true"></div>
+                  <div class="board-corner br" aria-hidden="true"></div>
+                  <!-- Scan line -->
+                  <div class="board-scan" aria-hidden="true"></div>
+                  <!-- Center hint (remove when client board mounts) -->
+                  <div class="board-hint">
+                    <svg class="board-hint-icon"><use href="#icon-board-placeholder"/></svg>
+                    <div class="board-hint-text">Board drops in here</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Controls below board — client wires logic -->
+              <div class="board-controls">
+                <div class="side-to-move">
+                  <span class="stm-label">To move:</span>
+                  <div class="stm-toggle" role="radiogroup" aria-label="Side to move">
+                    <button class="stm-btn active" role="radio" aria-checked="true" data-color="w">♔</button>
+                    <button class="stm-btn" role="radio" aria-checked="false" data-color="b">♚</button>
+                  </div>
+                </div>
+                <div class="board-actions">
+                  <button class="board-action-btn" title="Reset board" aria-label="Reset board">
+                    <svg><use href="#icon-reset"/></svg>
+                  </button>
+                  <button class="board-action-btn" title="Undo move" aria-label="Undo last move">
+                    <svg><use href="#icon-undo"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- FEN input -->
+              <input
+                type="text"
+                class="fen-field"
+                placeholder="FEN (optional) — e.g. rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3"
+                aria-label="Enter FEN string"
+                autocomplete="off"
+              >
+
+              <!-- Search position CTA -->
+              <button class="search-position-btn">Search this position</button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Hero mascot — desktop only, decorative -->
+        <div class="hero-mascot" aria-hidden="true">
+          <svg><use href="#mascot-hero"/></svg>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ========== RESULTS PREVIEW — Mock Dossier ========== -->
+    <section class="results-preview" aria-label="Example search results">
+      <div class="dossier">
+        <!-- Case File tab -->
+        <div class="dossier-tab" aria-hidden="true">Case File</div>
+        <!-- Paper clip -->
+        <div class="dossier-clip" aria-hidden="true">
+          <svg><use href="#icon-paperclip"/></svg>
+        </div>
+        <!-- Confidential watermark -->
+        <div class="dossier-stamp" aria-hidden="true">Confidential</div>
+
+        <!-- Dossier header -->
+        <div class="dossier-header">
+          <span class="dossier-subject">Subject: Magnus Carlsen <span class="redacted" aria-hidden="true">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></span>
+          <span class="dossier-id">CI-2024-1503014</span>
+        </div>
+
+        <!-- Result rows — each represents one game -->
+        <div class="dossier-results">
+
+          <article class="dossier-row">
+            <div class="dossier-players">
+              <div class="dossier-player winner">
+                <span class="name">Magnus Carlsen</span>
+                <span class="elo">2830</span>
+              </div>
+              <div class="dossier-player">
+                <span class="name">Ian Nepomniachtchi</span>
+                <span class="elo">2785</span>
+              </div>
+            </div>
+            <div class="dossier-date">2023-11-25</div>
+            <div class="dossier-opening">
+              Ruy Lopez, Closed
+              <div class="moves">1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O</div>
+              <a href="#" class="dossier-pgn-link">View PGN →</a>
+            </div>
+          </article>
+
+          <article class="dossier-row">
+            <div class="dossier-players">
+              <div class="dossier-player">
+                <span class="name">Fabiano Caruana</span>
+                <span class="elo">2780</span>
+              </div>
+              <div class="dossier-player winner">
+                <span class="name">Magnus Carlsen</span>
+                <span class="elo">2828</span>
+              </div>
+            </div>
+            <div class="dossier-date">2023-09-14</div>
+            <div class="dossier-opening">
+              Grünfeld Defense
+              <div class="moves">1.d4 Nf6 2.c4 g6 3.Nc3 d5 4.cxd5 Nxd5 5.e4</div>
+              <a href="#" class="dossier-pgn-link">View PGN →</a>
+            </div>
+          </article>
+
+          <article class="dossier-row">
+            <div class="dossier-players">
+              <div class="dossier-player winner">
+                <span class="name">Magnus Carlsen</span>
+                <span class="elo">2828</span>
+              </div>
+              <div class="dossier-player">
+                <span class="name">Hikaru Nakamura</span>
+                <span class="elo">2768</span>
+              </div>
+            </div>
+            <div class="dossier-date">2023-07-03</div>
+            <div class="dossier-opening">
+              Sicilian Najdorf, 6.Bg5
+              <div class="moves">1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6</div>
+              <a href="#" class="dossier-pgn-link">View PGN →</a>
+            </div>
+          </article>
+
+          <article class="dossier-row">
+            <div class="dossier-players">
+              <div class="dossier-player">
+                <span class="name">Alireza Firouzja</span>
+                <span class="elo">2759</span>
+              </div>
+              <div class="dossier-player winner">
+                <span class="name">Magnus Carlsen</span>
+                <span class="elo">2830</span>
+              </div>
+            </div>
+            <div class="dossier-date">2023-05-19</div>
+            <div class="dossier-opening">
+              English Opening, Symmetrical
+              <div class="moves">1.c4 c5 2.Nf3 Nf6 3.g3 d5 4.cxd5 Nxd5 5.Bg2</div>
+              <a href="#" class="dossier-pgn-link">View PGN →</a>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========== HOW IT WORKS — 3-step strip ========== -->
+    <section class="how-it-works" id="how-it-works" aria-label="How it works">
+      <h2>How it works</h2>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-icon">
+            <svg aria-hidden="true"><use href="#icon-target"/></svg>
+          </div>
+          <div class="step-number">Step 1</div>
+          <h3>Name the target</h3>
+          <p>Search a player by name or FIDE ID, or set up a board position to find what they play from there.</p>
+        </div>
+
+        <div class="step">
+          <div class="step-icon">
+            <svg aria-hidden="true"><use href="#icon-crawler"/></svg>
+          </div>
+          <div class="step-number">Step 2</div>
+          <h3>We investigate</h3>
+          <p>Our engine crawls the web for every PGN file we can find — databases, tournaments, club sites, the works.</p>
+          <div class="step-mascot" aria-hidden="true">
+            <svg><use href="#mascot-investigate"/></svg>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-icon">
+            <svg aria-hidden="true"><use href="#icon-dossier"/></svg>
+          </div>
+          <div class="step-number">Step 3</div>
+          <h3>Read the dossier</h3>
+          <p>Get a full game list with openings, results, and tendencies — everything you need to prepare.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- ============================================================
+       FOOTER
+       ============================================================ -->
+  <footer class="site-footer" role="contentinfo" id="about">
+    <div class="footer-inner">
+      <div class="footer-about">
+        <p>Chess Intelligence is a search engine for chess players. We crawl the web for PGN files so you can profile any opponent — by name, by FIDE ID, or by the position you expect to reach.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="#">About</a>
+        <a href="#">Contact</a>
+        <a href="#">Privacy</a>
+        <a href="#">Terms</a>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <span class="footer-espionage">"Knowing your opponent's openings isn't cheating — it's intelligence."</span>
+      <div class="footer-mascot" aria-hidden="true">
+        <svg><use href="#mascot-footer"/></svg>
+        <span>Agent Pawn</span>
+      </div>
+      <span class="footer-copy">&copy; 2026 chess-intelligence</span>
+    </div>
+  </footer>
+
+
+  <!-- ============================================================
+       MINIMAL JS — Non-board polish only (per brief §6/§0)
+       No search logic. No board logic. Client wires those.
+       ============================================================ -->
+  <script>
+    /* Side-to-move toggle — visual only */
+    document.querySelectorAll('.stm-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var group = this.closest('.stm-toggle');
+        group.querySelectorAll('.stm-btn').forEach(function(b) {
+          b.classList.remove('active');
+          b.setAttribute('aria-checked', 'false');
+        });
+        this.classList.add('active');
+        this.setAttribute('aria-checked', 'true');
+      });
+    });
+
+    /* Board action buttons — visual press feedback only */
+    /* Client replaces this with real reset/undo logic */
+
+    /* Search bar — prevent accidental page submission on Enter */
+    document.querySelector('.search-bar').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+      }
+    });
+  </script>
+
+</body>
+</html>
